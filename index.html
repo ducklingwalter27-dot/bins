@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storage Bin QR Tracker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(to bottom right, #eff6ff, #e0e7ff);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    
+    h1 {
+      font-size: 28px;
+      color: #1f2937;
+      margin-bottom: 8px;
+    }
+    
+    h2 {
+      font-size: 20px;
+      color: #1f2937;
+      margin-bottom: 16px;
+    }
+    
+    .subtitle {
+      color: #6b7280;
+      margin-bottom: 16px;
+    }
+    
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 600;
+    }
+    
+    .btn-primary {
+      background: #4f46e5;
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+    
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+    }
+    
+    .btn-secondary:hover {
+      background: #e5e7eb;
+    }
+    
+    .btn-danger {
+      background: #fee2e2;
+      color: #ef4444;
+      font-size: 14px;
+      padding: 8px 12px;
+    }
+    
+    .btn-full {
+      width: 100%;
+    }
+    
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    
+    .bin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+    }
+    
+    .bin-card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 16px;
+      cursor: pointer;
+    }
+    
+    .bin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    
+    .bin-title {
+      font-weight: 600;
+      color: #1f2937;
+    }
+    
+    .item-list {
+      list-style: none;
+      margin-bottom: 16px;
+    }
+    
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #f9fafb;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .modal.active {
+      display: flex;
+    }
+    
+    .modal-content {
+      background: white;
+      border-radius: 12px;
+      padding: 32px;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+    }
+    
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      margin: 24px 0;
+    }
+    
+    .hidden {
+      display: none;
+    }
+    
+    .empty-state {
+      text-align: center;
+      color: #9ca3af;
+      padding: 40px 20px;
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      .modal-content, .modal-content * { visibility: visible; }
+      .modal-content { position: absolute; left: 0; top: 0; width: 100%; }
+      .btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div id="homeView">
+      <div class="card">
+        <h1>Storage Manager</h1>
+        <p class="subtitle">Track your bins and contents via QR</p>
+        <button class="btn btn-primary btn-full" onclick="createNewBin()">+ Create New Bin</button>
+      </div>
+      
+      <div class="card">
+        <h2>Your Bins</h2>
+        <div id="binList" class="bin-grid"></div>
+        <div id="emptyBins" class="empty-state hidden">No bins yet.</div>
+      </div>
+    </div>
+    
+    <div id="binView" class="hidden">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+          <div>
+            <h1 id="binTitle"></h1>
+            <p id="binItemCount" style="color: #6b7280;"></p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary" onclick="showQRCode()">QR Code</button>
+            <button class="btn btn-secondary" onclick="showHome()">Back</button>
+          </div>
+        </div>
+        
+        <div class="input-group">
+          <input type="text" id="newItemInput" placeholder="Add an item..." onkeypress="if(event.key==='Enter') addItem()">
+          <button class="btn btn-primary" onclick="addItem()">Add</button>
+        </div>
+        
+        <ul id="itemList" class="item-list"></ul>
+        <div id="emptyItems" class="empty-state hidden">This bin is empty.</div>
+        
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+        <button class="btn btn-danger" onclick="deleteCurrentBin()">Delete Entire Bin</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="qrModal" class="modal" onclick="closeQRModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h2 id="qrBinTitle"></h2>
+      <p class="subtitle">Print and stick this on your bin</p>
+      <div id="qrcode"></div>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" style="flex:1" onclick="window.print()">Print</button>
+        <button class="btn btn-secondary" onclick="closeQRModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let bins = JSON.parse(localStorage.getItem('qr_storage_bins')) || {};
+    let currentBinId = null;
+
+    function init() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const binId = urlParams.get('bin');
+      
+      if (binId && bins[binId]) {
+        showBin(binId);
+      } else {
+        showHome();
+      }
+    }
+
+    function saveToDisk() {
+      localStorage.setItem('qr_storage_bins', JSON.stringify(bins));
+    }
+
+    function createNewBin() {
+      const id = 'BIN-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+      bins[id] = [];
+      saveToDisk();
+      showBin(id);
+    }
+
+    function showHome() {
+      currentBinId = null;
+      document.getElementById('homeView').classList.remove('hidden');
+      document.getElementById('binView').classList.add('hidden');
+      window.history.pushState({}, '', window.location.pathname);
+      renderBinList();
+    }
+
+    function showBin(id) {
+      currentBinId = id;
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('binView').classList.remove('hidden');
+      document.getElementById('binTitle').textContent = id;
+      
+      const newUrl = window.location.pathname + '?bin=' + id;
+      window.history.pushState({}, '', newUrl);
+      renderItems();
+    }
+
+    function renderBinList() {
+      const list = document.getElementById('binList');
+      const empty = document.getElementById('emptyBins');
+      list.innerHTML = '';
+      
+      const keys = Object.keys(bins);
+      if (keys.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      keys.forEach(id => {
+        const div = document.createElement('div');
+        div.className = 'bin-card';
+        div.onclick = () => showBin(id);
+        div.innerHTML = `
+          <div class="bin-header">
+            <span class="bin-title">📦 ${id}</span>
+            <span style="font-size: 12px; color: #6b7280;">${bins[id].length} items</span>
+          </div>
+          <button class="btn btn-secondary btn-full" style="margin-top:10px; pointer-events:none;">Open Bin</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function renderItems() {
+      const list = document.getElementById('itemList');
+      const empty = document.getElementById('emptyItems');
+      const items = bins[currentBinId] || [];
+      
+      list.innerHTML = '';
+      document.getElementById('binItemCount').textContent = items.length + ' items total';
+
+      if (items.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      items.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.innerHTML = `
+          <span>${item}</span>
+          <button class="btn-danger" onclick="removeItem(${index})" style="border:none; border-radius:4px; cursor:pointer;">✕</button>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function addItem() {
+      const input = document.getElementById('newItemInput');
+      const val = input.value.trim();
+      if (!val) return;
+      
+      bins[currentBinId].push(val);
+      saveToDisk();
+      input.value = '';
+      renderItems();
+    }
+
+    function removeItem(index) {
+      bins[currentBinId].splice(index, 1);
+      saveToDisk();
+      renderItems();
+    }
+
+    function deleteCurrentBin() {
+      if (confirm('Delete this entire bin and all its contents?')) {
+        delete bins[currentBinId];
+        saveToDisk();
+        showHome();
+      }
+    }
+
+    function showQRCode() {
+      const modal = document.getElementById('qrModal');
+      const qrDiv = document.getElementById('qrcode');
+      document.getElementById('qrBinTitle').textContent = currentBinId;
+      qrDiv.innerHTML = '';
+      
+      const fullUrl = window.location.href;
+      new QRCode(qrDiv, {
+        text: fullUrl,
+        width: 200,
+        height: 200
+      });
+      
+      modal.classList.add('active');
+    }
+
+    function closeQRModal() {
+      document.getElementById('qrModal').classList.remove('active');
+    }
+
+    // Run on load
+    window.onload = init;
+  </script>
+</body>
+</html>
